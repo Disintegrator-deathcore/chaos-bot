@@ -1,3 +1,4 @@
+
 import logging
 
 from vkbottle import Bot
@@ -9,6 +10,7 @@ from chaos_bot.core.decision_engine import DecisionEngine
 from chaos_bot.core.message_processor import MessageProcessor
 from chaos_bot.core.response_handler import ResponseHandler
 from chaos_bot.core.consent_service import ConsentService
+from chaos_bot.core.message_service import MessageService
 
 
 logger = logging.getLogger(__name__)
@@ -25,6 +27,7 @@ processor = MessageProcessor(
 )
 
 consent_service = ConsentService()
+message_service = MessageService(consent_service)
 
 
 @bot.on.message()
@@ -81,5 +84,41 @@ async def handle_message(message: Message) -> None:
                 "данные эта команда пока не удаляет."
             )
             return
+
+        logger.info(
+            "Storage check: message_id=%s, conversation_message_id=%s, "
+            "peer_id=%s, sender_id=%s, text_length=%s",
+            message.id,
+            message.conversation_message_id,
+            message.peer_id,
+            message.from_id,
+            len(event.text),
+        )
+
+        if event.text.strip() and message.conversation_message_id:
+            try:
+                saved = await message_service.save_message(
+                    vk_message_id=message.id or None,
+                    conversation_message_id=message.conversation_message_id,
+                    chat_peer_id=message.peer_id,
+                    sender_vk_id=message.from_id,
+                    text=event.text,
+                    sent_at=message.date,
+                )
+
+                logger.info(
+                    "Storage result: saved=%s, message_id=%s, "
+                    "conversation_message_id=%s",
+                    saved,
+                    message.id,
+                    message.conversation_message_id,
+                )
+
+            except Exception:
+                logger.exception(
+                    "Failed to save message: chat_id=%s, sender_id=%s",
+                    message.peer_id,
+                    message.from_id,
+                )
 
     await processor.process(event, reply)

@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    UniqueConstraint,
     false,
     func,
 )
@@ -81,20 +82,26 @@ class Consent(Base):
     )
     
 class Message(Base):
-    """Сообщение участника беседы ВКонтакте."""
-
     __tablename__ = "messages"
 
-    id: Mapped[int] = mapped_column(
-        BigInteger,
-        primary_key=True,
-        autoincrement=True,
+    __table_args__ = (
+        UniqueConstraint(
+            "chat_peer_id",
+            "conversation_message_id",
+            name="uq_messages_chat_peer_conversation_message",
+        ),
     )
 
-    vk_message_id: Mapped[int] = mapped_column(
-        BigInteger,
-        unique=True,
-        nullable=False,
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True
+    )
+
+    vk_message_id: Mapped[int | None] = mapped_column(
+        BigInteger, unique=True, nullable=True
+    )
+
+    conversation_message_id: Mapped[int] = mapped_column(
+        BigInteger, nullable=False
     )
 
     chat_peer_id: Mapped[int] = mapped_column(
@@ -111,16 +118,12 @@ class Message(Base):
         index=True,
     )
 
-    text: Mapped[str] = mapped_column(
-        nullable=False,
-    )
+    text: Mapped[str] = mapped_column(nullable=False)
 
     sent_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
+        DateTime(timezone=True), nullable=False
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
+        DateTime(timezone=True), server_default=func.now()
     )

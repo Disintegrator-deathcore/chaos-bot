@@ -3,6 +3,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chaos_bot.database.models import Chat, Consent, User
+from datetime import datetime
+
+from chaos_bot.database.models import Message
 
 
 class UserRepository:
@@ -95,3 +98,35 @@ class ConsentRepository:
         )
 
         await self.session.execute(statement)
+
+class MessageRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def save(
+        self,
+        vk_message_id: int | None,
+        conversation_message_id: int,
+        chat_peer_id: int,
+        sender_vk_id: int,
+        text: str,
+        sent_at: datetime,
+    ) -> bool:
+        statement = (
+            insert(Message)
+            .values(
+                vk_message_id=vk_message_id,
+                conversation_message_id=conversation_message_id,
+                chat_peer_id=chat_peer_id,
+                sender_vk_id=sender_vk_id,
+                text=text,
+                sent_at=sent_at,
+            )
+            .on_conflict_do_nothing(
+                constraint="uq_messages_chat_peer_conversation_message"
+            )
+            .returning(Message.id)
+        )
+
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none() is not None
