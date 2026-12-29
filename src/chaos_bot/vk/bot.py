@@ -1,13 +1,3 @@
-from vkbottle import Bot
-
-from chaos_bot.config import get_settings
-
-
-settings = get_settings()
-
-bot = Bot(token=settings.vk_token.get_secret_value())
-
-
 
 import logging
 
@@ -17,8 +7,8 @@ from vkbottle.bot import Message
 from chaos_bot.config import get_settings
 from chaos_bot.core.events import IncomingMessage
 from chaos_bot.core.decision_engine import DecisionEngine
-from chaos_bot.core.response_handler import ResponseHandler
 from chaos_bot.core.message_processor import MessageProcessor
+from chaos_bot.core.response_handler import ResponseHandler
 
 
 logger = logging.getLogger(__name__)
