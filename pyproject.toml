@@ -1,0 +1,26 @@
+[project]
+name = "chaos-bot"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "disintegrator", email = "dychko2004@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.5",
+    "vkbottle>=4.11.0",
+]
+
+[project.scripts]
+chaos-bot = "chaos_bot.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
