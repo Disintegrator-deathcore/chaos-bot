@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from chaos_bot.config import get_settings
 from chaos_bot.database.base import Base
+import chaos_bot.database.models
+from sqlalchemy import URL, pool
 
 
 config = context.config
@@ -21,13 +23,13 @@ target_metadata = Base.metadata
 # Формируем URL подключения из настроек приложения.
 settings = get_settings()
 
-database_url = (
-    f"postgresql+asyncpg://"
-    f"{settings.db_user}:"
-    f"{settings.db_password.get_secret_value()}@"
-    f"{settings.db_host}:"
-    f"{settings.db_port}/"
-    f"{settings.db_name}"
+database_url = URL.create(
+    drivername="postgresql+asyncpg",
+    username=settings.db_user,
+    password=settings.db_password.get_secret_value(),
+    host=settings.db_host,
+    port=settings.db_port,
+    database=settings.db_name,
 )
 
 
