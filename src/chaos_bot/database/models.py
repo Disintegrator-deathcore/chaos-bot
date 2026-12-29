@@ -79,3 +79,48 @@ class Consent(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+    
+class Message(Base):
+    """Сообщение участника беседы ВКонтакте."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    vk_message_id: Mapped[int] = mapped_column(
+        BigInteger,
+        unique=True,
+        nullable=False,
+    )
+
+    chat_peer_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("chats.vk_peer_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    sender_vk_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.vk_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    text: Mapped[str] = mapped_column(
+        nullable=False,
+    )
+
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )

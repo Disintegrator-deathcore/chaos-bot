@@ -1,0 +1,97 @@
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chaos_bot.database.models import Chat, Consent, User
+
+
+class UserRepository:
+    """Операции с пользователями."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def ensure_exists(self, vk_id: int) -> None:
+        """Создаёт пользователя, если он ещё не зарегистрирован."""
+
+        statement = (
+            insert(User)
+            .values(vk_id=vk_id)
+            .on_conflict_do_nothing(
+                index_elements=[User.vk_id]
+            )
+        )
+
+        await self.session.execute(statement)
+
+
+class ChatRepository:
+    """Операции с беседами."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def ensure_exists(self, peer_id: int) -> None:
+        """Создаёт беседу, если она ещё не зарегистрирована."""
+
+        statement = (
+            insert(Chat)
+            .values(vk_peer_id=peer_id)
+            .on_conflict_do_nothing(
+                index_elements=[Chat.vk_peer_id]
+            )
+        )
+
+        await self.session.execute(statement)
+
+
+class ConsentRepository:
+    """Операции с согласиями участников."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def is_allowed(
+        self,
+        user_vk_id: int,
+        chat_peer_id: int,
+    ) -> bool:
+        """Проверяет, разрешил ли пользователь обработку данных."""
+
+        statement = select(Consent.is_allowed).where(
+            Consent.user_vk_id == user_vk_id,
+            Consent.chat_peer_id == chat_peer_id,
+        )
+
+        result = await self.session.execute(statement)
+        consent = result.scalar_one_or_none()
+
+        # Отсутствие записи означает отсутствие согласия.
+        return consent is True
+
+    async def set_consent(
+        self,
+        user_vk_id: int,
+        chat_peer_id: int,
+        is_allowed: bool,
+    ) -> None:
+        """Создаёт или обновляет согласие пользователя."""
+
+        statement = insert(Consent).values(
+            user_vk_id=user_vk_id,
+            chat_peer_id=chat_peer_id,
+            is_allowed=is_allowed,
+        )
+
+        statement = statement.on_conflict_do_update(
+            index_elements=[
+                Consent.user_vk_id,
+                Consent.chat_peer_id,
+            ],
+            set_={
+                "is_allowed": is_allowed,
+                "updated_at": func.now(),
+            },
+        )
+
+        await self.session.execute(statement)

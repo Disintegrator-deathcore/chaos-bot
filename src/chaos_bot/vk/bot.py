@@ -1,4 +1,3 @@
-
 import logging
 
 from vkbottle import Bot
@@ -9,6 +8,7 @@ from chaos_bot.core.events import IncomingMessage
 from chaos_bot.core.decision_engine import DecisionEngine
 from chaos_bot.core.message_processor import MessageProcessor
 from chaos_bot.core.response_handler import ResponseHandler
+from chaos_bot.core.consent_service import ConsentService
 
 
 logger = logging.getLogger(__name__)
@@ -24,10 +24,12 @@ processor = MessageProcessor(
     response_handler=ResponseHandler(),
 )
 
+consent_service = ConsentService()
+
 
 @bot.on.message()
 async def handle_message(message: Message) -> None:
-    """Преобразует событие VK в универсальное сообщение."""
+    """Обрабатывает входящие сообщения VK."""
 
     event = IncomingMessage(
         chat_id=str(message.peer_id),
@@ -40,5 +42,44 @@ async def handle_message(message: Message) -> None:
 
     async def reply(text: str) -> None:
         await message.answer(text)
+
+    # Игнорируем сообщения от сообществ и других ботов.
+    if event.is_from_bot:
+        return
+
+    # Обрабатываем команды согласия только в групповых беседах.
+    if event.is_group_chat:
+        command = event.text.strip().casefold()
+
+        if command == "!согласие":
+            await consent_service.set_consent(
+                user_vk_id=message.from_id,
+                chat_peer_id=message.peer_id,
+                is_allowed=True,
+            )
+
+            await reply(
+                "Согласие сохранено. Ты разрешил CHAOS BOT "
+                "обрабатывать твои сообщения в этой беседе, "
+                "сохранять их и извлекать из них факты, "
+                "предпочтения и внутренние шутки для памяти бота. "
+                "Пока эта функциональность ещё разрабатывается."
+            )
+            return
+
+        if command == "!отозвать":
+            await consent_service.set_consent(
+                user_vk_id=message.from_id,
+                chat_peer_id=message.peer_id,
+                is_allowed=False,
+            )
+
+            await reply(
+                "Согласие отозвано. Дальнейшая обработка "
+                "твоих сообщений для формирования памяти "
+                "должна быть прекращена. Ранее сохранённые "
+                "данные эта команда пока не удаляет."
+            )
+            return
 
     await processor.process(event, reply)
