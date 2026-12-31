@@ -9,7 +9,7 @@ from chaos_bot.core.message_processor import MessageProcessor
 class FakeResponseHandler:
     """Имитация генератора ответов для тестирования."""
 
-    def generate(self, message: IncomingMessage) -> str:
+    async def generate(self, message: IncomingMessage) -> str:
         return "Тестовый ответ"
 
 

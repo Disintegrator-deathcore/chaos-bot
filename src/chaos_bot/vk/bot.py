@@ -1,6 +1,8 @@
 
 import logging
 
+import re
+
 from vkbottle import Bot
 from vkbottle.bot import Message
 
@@ -28,6 +30,29 @@ processor = MessageProcessor(
 
 consent_service = ConsentService()
 message_service = MessageService(consent_service)
+
+def normalize_name(value: str) -> str:
+    return value.casefold().replace("ё", "е").strip()
+
+
+async def find_chat_member(peer_id: int, name: str):
+    members = await bot.api.messages.get_conversation_members(
+        peer_id=peer_id,
+        extended=True,
+    )
+
+    profiles = members.profiles or []
+    search_name = normalize_name(name)
+
+    matches = [
+        profile
+        for profile in profiles
+        if search_name in normalize_name(
+            f"{profile.first_name} {profile.last_name}"
+        )
+    ]
+
+    return matches
 
 
 @bot.on.message()
@@ -71,20 +96,83 @@ async def handle_message(message: Message) -> None:
             return
 
         if command == "!отозвать":
-            await consent_service.set_consent(
+            deleted_count = await consent_service.revoke_consent(
                 user_vk_id=message.from_id,
                 chat_peer_id=message.peer_id,
-                is_allowed=False,
             )
 
             await reply(
-                "Согласие отозвано. Дальнейшая обработка "
-                "твоих сообщений для формирования памяти "
-                "должна быть прекращена. Ранее сохранённые "
-                "данные эта команда пока не удаляет."
+                "Согласие отозвано. Дальнейшее сохранение твоих "
+                "сообщений прекращено. "
+                f"Удалено ранее сохранённых сообщений: {deleted_count}."
             )
             return
+        
+                # Обработка просьб упомянуть участника беседы.
+        tag_match = re.match(
+            r"^\s*(?:(?:ботик?|хаос)\s*[,!?:-]?\s*)?"
+            r"(?:тегни|позови|упомяни)\s+(.+?)\s*[.!?]*$",
+            event.text,
+            re.IGNORECASE,
+        )
 
+        if tag_match:
+            target_name = tag_match.group(1).strip()
+
+            try:
+                matches = await find_chat_member(
+                    peer_id=message.peer_id,
+                    name=target_name,
+                )
+
+                if not matches:
+                    await reply(
+                        f"Не нашёл участника «{target_name}». "
+                        "Может, он уже покинул этот цирк?"
+                    )
+                    return
+
+                if len(matches) > 1:
+                    names = [
+                        f"{p.first_name} {p.last_name}"
+                        for p in matches[:5]
+                    ]
+                    await reply(
+                        "Нашёл несколько кандидатов: "
+                        + ", ".join(names)
+                        + ". Уточни, кого именно."
+                    )
+                    return
+
+                person = matches[0]
+
+                await reply(
+                    f"По вашему приказу вызываю: "
+                    f"[id{person.id}|{person.first_name}]!"
+                )
+                return
+
+            except Exception:
+                logger.exception("Failed to mention chat member")
+                await reply(
+                    "Не получилось никого позвать. "
+                    "VK опять решил испортить вечеринку."
+                )
+                return
+        
+        # Не отправляем сообщения в Gemini без согласия участника.
+        is_allowed = await consent_service.is_allowed(
+            user_vk_id=message.from_id,
+            chat_peer_id=message.peer_id,
+        )
+
+        if not is_allowed:
+            logger.debug(
+                "Message ignored: no consent, sender_id=%s",
+                message.from_id,
+            )
+            return
+        
         logger.info(
             "Storage check: message_id=%s, conversation_message_id=%s, "
             "peer_id=%s, sender_id=%s, text_length=%s",

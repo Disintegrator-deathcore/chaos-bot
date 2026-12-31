@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -130,3 +130,24 @@ class MessageRepository:
 
         result = await self.session.execute(statement)
         return result.scalar_one_or_none() is not None
+    
+    async def delete_by_sender_and_chat(
+        self,
+        sender_vk_id: int,
+        chat_peer_id: int,
+    ) -> int:
+        """Удаляет сообщения пользователя из конкретной беседы."""
+
+        statement = (
+            delete(Message)
+            .where(
+                Message.sender_vk_id == sender_vk_id,
+                Message.chat_peer_id == chat_peer_id,
+            )
+            .returning(Message.id)
+        )
+
+        result = await self.session.execute(statement)
+        deleted_ids = result.scalars().all()
+
+        return len(deleted_ids)

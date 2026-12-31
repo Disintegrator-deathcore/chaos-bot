@@ -1,4 +1,5 @@
 
+import re
 from dataclasses import dataclass
 
 from chaos_bot.core.events import IncomingMessage
@@ -11,7 +12,10 @@ class Decision:
 
 
 class DecisionEngine:
-    """Определяет, должна ли система реагировать на сообщение."""
+    BOT_NAME_PATTERN = re.compile(
+        r"\b(?:бот\w*|хаос\w*)\b",
+        re.IGNORECASE,
+    )
 
     def decide(self, message: IncomingMessage) -> Decision:
         if not message.text.strip():
@@ -23,4 +27,7 @@ class DecisionEngine:
         if not message.is_group_chat:
             return Decision(False, "not_group_chat")
 
-        return Decision(True, "message_accepted")
+        if not self.BOT_NAME_PATTERN.search(message.text):
+            return Decision(False, "not_addressed_to_bot")
+
+        return Decision(True, "bot_mentioned")

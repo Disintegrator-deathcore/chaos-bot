@@ -15,7 +15,7 @@ ReplyCallback = Callable[[str], Awaitable[None]]
 class ResponseGenerator(Protocol):
     """Интерфейс генератора ответов."""
 
-    def generate(self, message: IncomingMessage) -> str:
+    async def generate(self, message: IncomingMessage) -> str:
         ...
 
 
@@ -50,7 +50,7 @@ class MessageProcessor:
             message.sender_id,
         )
 
-        response = self.response_handler.generate(message)
+        response = await self.response_handler.generate(message)
 
         await reply(response)
 
